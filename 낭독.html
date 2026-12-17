@@ -56,7 +56,7 @@
   .s{padding:.2em 8px;margin:0 0 1em;border-radius:8px;cursor:pointer;white-space:pre-wrap;word-break:keep-all;opacity:.5;transition:opacity .15s}
   .s:hover{opacity:.8}
   .s.cur{background:var(--hl);opacity:1}
-  #btn-undo{display:none;position:absolute;left:26px;bottom:60px;z-index:5;background:#d97a0b;border-radius:999px;padding:2px 16px;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:18pt}
+  #btn-undo{display:none;position:absolute;left:26px;bottom:64px;z-index:5;background:#d97a0b;border-radius:999px;padding:2px 16px;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:18pt}
   #btn-top{display:none;position:absolute;right:26px;bottom:60px;z-index:5;background:#2a5bbf;border-radius:999px;padding:2px 16px;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:18pt}
   #status{padding:6px 10px;border:1px solid var(--bd);border-top:none;border-radius:0 0 10px 10px;color:var(--mut);background:var(--card);min-height:2em}
   #reader:fullscreen{height:100vh;padding:0}
@@ -118,6 +118,30 @@
   #bar > *{flex-shrink:0;white-space:nowrap}
   #bar > .grp.g-find{flex-shrink:1}
   #bar.finding > .grp.g-find{flex-shrink:1}
+  /* 📚 보관함 · ⏱ 강의 시간 */
+  #bar .b-lib{background:#fff3c4;color:#7a5a00}
+  #bar .b-lib.on{background:#d93025;color:#fff}
+  #timer{position:absolute;right:8px;bottom:5px;z-index:4;font-size:14pt;background:#ffe9f0;color:#a0204f;font-weight:700;padding:1px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+  #status{padding-right:300px}
+  @media (max-width:700px){ #bar .grp{flex-wrap:wrap;max-width:100%} #bar > *{flex-shrink:1} #bar .b-lib .lbl{display:none} }
+  @media (max-width:700px){ #timer{font-size:11pt;padding:1px 8px} #status{padding-right:200px;font-size:11pt} }
+  #timer.run{background:#a0204f;color:#fff}
+  #libbox{display:none;position:absolute;left:8px;top:58px;z-index:20;width:min(560px, calc(100% - 16px));max-height:65%;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:8px}
+  #libbox.show{display:block}
+  #libbox h3{margin:2px 6px 8px;font-size:15pt;color:#7a5a00}
+  .lib-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer}
+  .lib-row:hover{background:var(--card)}
+  .lib-row.now{background:#fff3c4}
+  .lib-main{flex:1;min-width:0}
+  .lib-title{font-weight:700;font-size:14pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lib-sub{font-size:12pt;color:var(--mut)}
+  .lib-del{background:#ffe3e0 !important;color:#b3261e !important;font-size:13pt !important;padding:0 9px !important}
+  .lib-empty{padding:10px;color:var(--mut);font-size:13pt}
+  @media (prefers-color-scheme: dark){
+    #bar .b-lib{background:#4d3d0f;color:#ffe9a8}
+    #timer{background:#4d1a2c;color:#ffd1e0}
+    .lib-row.now{background:#4d3d0f}
+  }
   #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;min-width:0;flex:1 1 auto}
   #bar .grp.g-find{min-width:0;flex:0 1 auto}
 
@@ -140,6 +164,7 @@
       <input type="file" id="file-input" accept=".txt,.md,.docx,.pdf,.hwp,.hwpx,text/plain" hidden>
       <button id="btn-edit" class="b-edit" title="대본을 붙여넣거나 고칠 때 누르세요">✔ 완료</button>
       <button id="btn-clear" class="b-clear" title="대본 내용을 모두 지웁니다 (Ctrl+Z로 되살릴 수 있음)">🗑 지우기</button>
+      <button id="btn-lib" class="b-lib" title="저장된 대본 목록을 엽니다">📚<span class="lbl"> 보관함</span></button>
     </div>
     <button id="btn-mic" class="b-mic" title="마이크로 읽는 소리를 듣고 따라갑니다">🎤 시작</button>
     <div class="grp seg">
@@ -161,7 +186,10 @@
   <div id="text" style="display:none"></div>
   <button id="btn-undo" title="방금 먼 문장으로 옮겨진 것을 원래 문장으로 되돌립니다">↩ 되돌리기</button>
   <button id="btn-top" title="대본 맨 위로 이동합니다">⬆ 위로</button>
+  <div id="libbox"></div>
   <div id="status"></div>
+  <span id="timer" title="강의 시간 — 🎤가 켜져 있는 동안만 흐릅니다. 남은 시간은 지금 읽는 속도로 계산합니다. 누르면 0으로 되돌립니다">⏱ 00:00 · 남은 --:--</span>
+
 </div>
 
 <script>
@@ -560,6 +588,8 @@
     updateCounter();
     if (findOpen) findRun(false);
     lsSet('script', text); lsSet('cur', '0');
+    libUpsert(text, 0);
+    if (text !== lastLoaded){ lastLoaded = text; timerReset(); }   // 다른 대본이면 강의 시간을 0부터
     setStatus(sentences.length ? ('대본 ' + sentences.length + '문장을 불러왔습니다.') : '불러올 문장이 없습니다.');
     return sentences.length > 0;
   }
@@ -587,7 +617,7 @@
     if (els[cur]) els[cur].classList.add('cur');
     updateCounter();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function(){ lsSet('cur', String(cur)); }, 400);
+    saveTimer = setTimeout(function(){ lsSet('cur', String(cur)); libSetCur(cur); }, 400);
   }
 
   /* ---------- 스크롤 ---------- */
@@ -990,6 +1020,7 @@
     $('btn-mic').classList.add('on');
     $('btn-mic').textContent = '🎤 끄기';
     logNote('마이크 시작');
+    timerStart();
     requestWake();
     startSilenceWatch();
     if (navigator.permissions && navigator.permissions.query){
@@ -1005,6 +1036,7 @@
     $('btn-mic').classList.remove('on');
     $('btn-mic').textContent = '🎤 시작';
     logNote('마이크 끔' + (msg ? ' (' + msg + ')' : ''));
+    timerStop();
     releaseWake();
     stopSilenceWatch();
     setStatus(msg || '🎤 꺼짐');
@@ -1062,6 +1094,7 @@
     var ok = false;
     try { ok = document.execCommand('delete'); } catch (err) {}
     if (!ok || ta.value){ ta.value = ''; lsSet('script', ''); }
+    libNew('');                     // 새로 붙여넣는 대본은 보관함에 새 대본으로 들어감
     ta.scrollTop = 0;
     logNote('대본 지움');
     setStatus('🗑 대본을 지웠습니다. Ctrl+V로 새 대본을 붙여넣고 ✔ 완료를 누르세요. (잘못 지웠으면 Ctrl+Z)');
@@ -1077,6 +1110,7 @@
     readFileText(f).then(function(text){
       if (wantListen) stopMic();
       $('script-input').value = text;
+      libNew(f.name.replace(/\.[^.]+$/, ''));   // 불러온 파일은 파일 이름으로 보관함에 들어감
       setMode(true);
       // 불러온 글은 맨 위부터 보이게 (입력 칸에 커서가 맨 끝에 가서 아래로 내려가는 것을 막음)
       var ta = $('script-input');
@@ -1105,6 +1139,7 @@
   $('btn-full').addEventListener('click', function(){ setFsx(!isFsx()); });
   document.addEventListener('keydown', function(e){
     if (e.key !== 'Escape') return;
+    if (libOpen){ libClose(); return; }
     if (findOpen){ findClose(); return; }   // 찾기 창이 열려 있으면 그것부터 닫음
     if (isFsx()) setFsx(false);
   });
@@ -1273,6 +1308,29 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var tn = e.target && e.target.tagName;
     if (tn === 'TEXTAREA' || tn === 'INPUT' || tn === 'SELECT' || editing) return;
+    // 발표용 리모컨·발판: 다음(PageDown·→) / 이전(PageUp·←) 단추를 ↓ ↑ 와 똑같이 씀
+    var NEXT = { PageDown: 1, ArrowRight: 1 }, PREV = { PageUp: 1, ArrowLeft: 1 };
+    if (NEXT[e.key] || PREV[e.key]){
+      e.preventDefault();
+      if (!sentences.length) return;
+      var nj = Math.max(0, Math.min(sentences.length - 1, cur + (NEXT[e.key] ? 1 : -1)));
+      if (nj === cur) return;
+      setCur(nj);
+      baseLen = lastNormLen;
+      missCount = 0; recIdx = -1; recCount = 0; farIdx = -1; farCount = 0;
+      hideUndo();
+      lastUserScroll = 0;
+      scrollToCur();
+      logNote('리모컨으로 ' + (cur + 1) + '번째 문장 선택');
+      setStatus('리모컨 이동: ' + (cur + 1) + '번째 문장');
+      return;
+    }
+    // 리모컨의 '발표 시작' 단추(F5)는 화면을 새로 고치지 않고 🎤 켜기/끄기로 씀
+    if (e.key === 'F5'){
+      e.preventDefault();
+      if (wantListen) stopMic(); else startMic();
+      return;
+    }
     if (e.key === ' '){
       e.preventDefault();
       if (wantListen) stopMic(); else startMic();
@@ -1336,6 +1394,114 @@
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = setTimeout(function(){ lsSet('script', $('script-input').value); }, 600);
   });
+
+  /* ---------- 📚 대본 보관함: 대본마다 읽던 위치까지 이 컴퓨터에 저장 ---------- */
+  var lastLoaded = null;
+  var libId = lsGet('libId') || '', libName = '', libOpen = false;
+  function libLoad(){ try { var a = JSON.parse(lsGet('lib') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function libSave(a){ lsSet('lib', JSON.stringify(a)); }
+  function libTitle(text){
+    var line = (text.split(/\n/).filter(function(l){ return l.trim(); })[0] || '제목 없음').trim();
+    return line.length > 40 ? line.slice(0, 40) + '…' : line;
+  }
+  function libNew(name){ libId = ''; libName = name || ''; lsSet('libId', ''); }
+  function libUpsert(text, c){
+    if (!text.trim()) return;
+    var a = libLoad(), e = null;
+    for (var i = 0; i < a.length; i++) if (a[i].id === libId){ e = a[i]; break; }
+    if (!e){
+      e = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: libName || libTitle(text), auto: !libName };
+      a.unshift(e); libId = e.id; lsSet('libId', libId);
+    } else if (e.auto){
+      e.title = libTitle(text);                 // 이름을 따로 정하지 않은 대본은 첫 줄을 제목으로
+    }
+    libName = '';
+    e.text = text; e.cur = c || 0; e.n = sentences.length; e.t = Date.now();
+    libSave(a);
+  }
+  function libSetCur(c){
+    var a = libLoad();
+    for (var i = 0; i < a.length; i++) if (a[i].id === libId){ a[i].cur = c; a[i].t = Date.now(); libSave(a); return; }
+  }
+  function fmtDate(t){ var d = new Date(t); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function libRender(){
+    var a = libLoad().sort(function(x, y){ return y.t - x.t; }), box = $('libbox');
+    box.innerHTML = '<h3>📚 대본 보관함 (' + a.length + ')</h3>';
+    if (!a.length){ box.insertAdjacentHTML('beforeend', '<div class="lib-empty">아직 저장된 대본이 없습니다. 대본을 불러오거나 붙여넣고 ✔ 완료를 누르면 여기에 자동으로 저장됩니다.</div>'); return; }
+    a.forEach(function(e){
+      var row = document.createElement('div');
+      row.className = 'lib-row' + (e.id === libId ? ' now' : '');
+      row.innerHTML = '<div class="lib-main"><div class="lib-title"></div><div class="lib-sub"></div></div><button class="lib-del" title="보관함에서 지우기">✖</button>';
+      row.querySelector('.lib-title').textContent = e.title;
+      row.querySelector('.lib-sub').textContent = ((e.cur || 0) + 1) + ' / ' + (e.n || '?') + ' 문장까지 읽음 · ' + fmtDate(e.t) + (e.id === libId ? ' · 지금 대본' : '');
+      row.addEventListener('click', function(ev){
+        if (ev.target.closest('.lib-del')) return;
+        libOpenItem(e.id);
+      });
+      row.querySelector('.lib-del').addEventListener('click', function(){
+        if (!window.confirm('「' + e.title + '」 대본을 보관함에서 지울까요?')) return;
+        libSave(libLoad().filter(function(x){ return x.id !== e.id; }));
+        if (e.id === libId){ libId = ''; lsSet('libId', ''); }
+        libRender();
+      });
+      box.appendChild(row);
+    });
+  }
+  function libOpenItem(id){
+    var a = libLoad(), e = null;
+    for (var i = 0; i < a.length; i++) if (a[i].id === id){ e = a[i]; break; }
+    if (!e) return;
+    if (wantListen) stopMic();
+    libClose();
+    libId = e.id; lsSet('libId', libId);
+    $('script-input').value = e.text;
+    editStartText = e.text;
+    if (loadScript()){
+      if (e.cur > 0 && e.cur < sentences.length) setCur(e.cur);
+      setMode(false);
+      lastUserScroll = 0; scrollToCur();
+      setStatus('📚 「' + e.title + '」 대본을 열었습니다. (' + (cur + 1) + '번째 문장부터)');
+    }
+  }
+  function libOpenBox(){ libOpen = true; $('libbox').style.top = ($('bar').getBoundingClientRect().bottom - $('reader').getBoundingClientRect().top + 4) + 'px'; libRender(); $('libbox').classList.add('show'); $('btn-lib').classList.add('on'); }
+  function libClose(){ libOpen = false; $('libbox').classList.remove('show'); $('btn-lib').classList.remove('on'); }
+  $('btn-lib').addEventListener('click', function(){ libOpen ? libClose() : libOpenBox(); });
+  document.addEventListener('mousedown', function(e){
+    if (libOpen && !$('libbox').contains(e.target) && !$('btn-lib').contains(e.target)) libClose();
+  });
+
+  /* ---------- ⏱ 강의 시간: 🎤가 켜져 있는 동안 흐르고, 남은 시간은 읽는 속도로 계산 ---------- */
+  var tmAcc = 0, tmStart = 0, tmIdx0 = -1, tmTick = null;
+  function fmtMS(ms){ var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; s %= 60; return (h ? h + ':' + pad2(m) : pad2(m)) + ':' + pad2(s); }
+  function tmElapsed(){ return tmAcc + (tmStart ? Date.now() - tmStart : 0); }
+  function charsBetween(a, b){ var n = 0; for (var i = a; i < b && i < norms.length; i++) n += norms[i].length; return n; }
+  function timerShow(){
+    var el = tmElapsed(), rem = '--:--';
+    if (tmIdx0 >= 0 && el > 20000 && cur - tmIdx0 >= 2){
+      var rate = charsBetween(tmIdx0, cur) / el;                  // 1밀리초에 읽는 글자 수
+      if (rate > 0) rem = fmtMS(charsBetween(cur, norms.length) / rate);
+    }
+    $('timer').textContent = '⏱ ' + fmtMS(el) + ' · 남은 ' + rem;
+  }
+  function timerStart(){
+    if (tmIdx0 < 0) tmIdx0 = cur;
+    tmStart = Date.now();
+    $('timer').classList.add('run');
+    clearInterval(tmTick); tmTick = setInterval(timerShow, 1000);
+    timerShow();
+  }
+  function timerStop(){
+    if (tmStart){ tmAcc += Date.now() - tmStart; tmStart = 0; }
+    clearInterval(tmTick); tmTick = null;
+    $('timer').classList.remove('run');
+    timerShow();
+  }
+  function timerReset(){
+    tmAcc = 0; tmIdx0 = -1;
+    if (tmStart){ tmStart = Date.now(); tmIdx0 = cur; }
+    timerShow();
+  }
+  $('timer').addEventListener('click', function(){ timerReset(); setStatus('⏱ 강의 시간을 0으로 되돌렸습니다.'); });
 
   // 열 때: 마지막 글자 크기와, 읽던 대본·위치를 이어서 불러옴
   (function restore(){
