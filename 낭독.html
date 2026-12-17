@@ -46,12 +46,12 @@
   #bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 6px;line-height:1.5;background:var(--card);border:1px solid var(--bd);border-radius:10px 10px 0 0}
   #bar .sp{flex:0 0 0}
   #counter{margin-left:auto}
-  #bar label{display:flex;align-items:center;gap:3px;flex:1 1 auto;min-width:0;max-width:420px}
+  #bar label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:560px}
   #bar label > span:last-child{min-width:1.9em;text-align:right}
   #bar, #bar button, #bar label, #size-label, #counter{font-size:18pt}
   #bar button{padding:0 7px;white-space:nowrap}
   #bar button.b-size{padding:0 6px}
-  #bar input[type=range]{flex:1 1 50px;width:50px;min-width:30px;margin:0}
+  #bar input[type=range]{flex:1 1 44px;width:44px;min-width:44px;height:22px;margin:0}
   #text{overflow-y:auto;flex:1;min-height:0;padding:.8em max(8%, calc((100% - 36em) / 2));background:var(--read-bg);text-align:justify;border:1px solid var(--bd);border-top:none;font-size:14pt;line-height:2;scroll-behavior:auto}
   .s{padding:.2em 8px;margin:0 0 1em;border-radius:8px;cursor:pointer;white-space:pre-wrap;word-break:keep-all;opacity:.5;transition:opacity .15s}
   .s:hover{opacity:.8}
@@ -72,25 +72,26 @@
   .b-find{background:#5a6b7d}
   .b-find.on{background:#d93025}
   /* ===== 윗줄 메뉴: 묶음 + 은은한 색 ===== */
-  #bar{gap:6px;padding:6px 8px;flex-wrap:nowrap}
+  #bar{gap:4px;padding:6px 6px;flex-wrap:nowrap}
   @media (max-width:900px){ #bar{flex-wrap:wrap} }
-  #bar, #bar button, #bar label, #size-label, #counter{font-size:17pt}
-  #bar .grp{display:flex;align-items:center;gap:3px;background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:3px}
-  #bar button{border-radius:8px;padding:1px 8px;font-weight:700;filter:none}
+  #bar, #bar button, #size-label, #counter{font-size:15pt}
+  #bar label{font-size:16pt}
+  #bar .grp{display:flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:3px}
+  #bar button{border-radius:7px;padding:1px 7px;font-weight:700;filter:none}
   #bar button:hover{filter:brightness(0.94)}
   #bar .b-file{background:#efe5ff;color:#5b2a9e}
   #bar .b-edit{background:#daf3e4;color:#14633b}
   #bar .b-clear{background:#ffe3e0;color:#b3261e}
-  #bar #btn-mic{background:#2a5bbf;color:#fff;border-radius:11px;padding:3px 14px;box-shadow:0 2px 6px rgba(42,91,191,.4)}
+  #bar #btn-mic{background:#2a5bbf;color:#fff;border-radius:10px;padding:2px 12px;box-shadow:0 2px 6px rgba(42,91,191,.4)}
   #bar #btn-mic.on{background:#d93025;box-shadow:0 2px 6px rgba(217,48,37,.4)}
-  #bar .b-size{background:#ffecd2;color:#a65300;padding:1px 9px}
-  #bar .seg #size-label{background:transparent;color:#a65300;padding:0 4px;min-width:3.1em;text-align:center}
+  #bar .b-size{background:#ffecd2;color:#a65300;padding:1px 7px}
+  #bar .seg #size-label{background:transparent;color:#a65300;padding:0 3px;min-width:2.9em;text-align:center}
   #bar label{background:transparent;color:#6a3bb5;padding:0 2px}
   #bar label.l-adv{background:transparent;color:#1f8a50}
   #bar label > span:last-child{color:var(--fg)}
   #counter{background:#e3ecff;color:#1c3f8f;padding:0 10px}
-  #bar .b-find{background:#e6ebf1;color:#33475b;padding:1px 9px}
-  #bar .b-full{background:#d6f2f4;color:#0b6e78;padding:1px 9px}
+  #bar .b-find{background:#e6ebf1;color:#33475b;padding:1px 7px}
+  #bar .b-full{background:#d6f2f4;color:#0b6e78;padding:1px 7px}
   #bar .b-find.on, #bar .b-full.on{background:#d93025;color:#fff}
   @media (prefers-color-scheme: dark){
     #bar .b-file{background:#3d2a5e;color:#e3d2ff}
