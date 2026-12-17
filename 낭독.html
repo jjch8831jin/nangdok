@@ -121,10 +121,13 @@
   /* 📚 보관함 · ⏱ 강의 시간 */
   #bar .b-lib{background:#fff3c4;color:#7a5a00}
   #bar .b-lib.on{background:#d93025;color:#fff}
-  #timer{position:absolute;right:8px;bottom:5px;z-index:4;font-size:14pt;background:#ffe9f0;color:#a0204f;font-weight:700;padding:1px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
-  #status{padding-right:300px}
+  #footr{position:absolute;right:8px;bottom:5px;z-index:4;display:flex;gap:8px;align-items:center}
+  #timer{font-size:14pt;background:#ffe9f0;color:#a0204f;font-weight:700;padding:1px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+  #status{padding-right:470px}
+  #dur{font-size:14pt;background:#e3ecff;color:#1c3f8f;font-weight:700;padding:1px 12px;border-radius:999px;white-space:nowrap;cursor:default}
+  @media (prefers-color-scheme: dark){ #dur{background:#1f3b66;color:#cfe0ff} }
   @media (max-width:700px){ #bar .grp{flex-wrap:wrap;max-width:100%} #bar > *{flex-shrink:1} #bar .b-lib .lbl{display:none} }
-  @media (max-width:700px){ #timer{font-size:11pt;padding:1px 8px} #status{padding-right:200px;font-size:11pt} }
+  @media (max-width:700px){ #timer{font-size:11pt;padding:1px 8px} #dur{font-size:11pt;padding:1px 8px} #dur .dc, #dur .dl{display:none} #footr{gap:4px} #status{padding-right:235px;font-size:11pt} }
   #timer.run{background:#a0204f;color:#fff}
   #libbox{display:none;position:absolute;left:8px;top:58px;z-index:20;width:min(560px, calc(100% - 16px));max-height:65%;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:8px}
   #libbox.show{display:block}
@@ -209,7 +212,8 @@
   <div id="libbox"></div>
   <div id="repbox"></div>
   <div id="status"></div>
-  <span id="timer" title="강의 시간 — 🎤가 켜져 있는 동안만 흐릅니다. 남은 시간은 지금 읽는 속도로 계산합니다. 누르면 0으로 되돌립니다">⏱ 00:00 · 남은 --:--</span>
+  <div id="footr"><span id="dur" title="대본 분량 — 글자 수(띄어쓰기·부호 빼고)를 읽는 속도로 나눈 예상 시간입니다. 연습하면 선생님 읽는 속도에 맞춰집니다">📄 분량 --분</span>
+  <span id="timer" title="강의 시간 — 🎤가 켜져 있는 동안만 흐릅니다. 남은 시간은 지금 읽는 속도로 계산합니다. 누르면 0으로 되돌립니다">⏱ 00:00 · 남은 --:--</span></div>
 
 </div>
 
@@ -610,6 +614,7 @@
     if (findOpen) findRun(false);
     lsSet('script', text); lsSet('cur', '0');
     libUpsert(text, 0);
+    durShow(text);
     if (text !== lastLoaded){ lastLoaded = text; timerReset(); }   // 다른 대본이면 강의 시간을 0부터
     setStatus(sentences.length ? ('대본 ' + sentences.length + '문장을 불러왔습니다.') : '불러올 문장이 없습니다.');
     return sentences.length > 0;
@@ -1494,6 +1499,19 @@
     if (libOpen && !$('libbox').contains(e.target) && !$('btn-lib').contains(e.target)) libClose();
   });
 
+  /* ---------- 📄 대본 분량: 글자 수로 몇 분짜리인지 계산 ---------- */
+  var DEF_RATE = 280;                          // 처음 쓰는 기본 속도: 1분에 280자(띄어쓰기·부호 빼고)
+  function readRate(){ var r = parseFloat(lsGet('rate')); return (r >= 120 && r <= 600) ? r : DEF_RATE; }
+  function durShow(text){
+    var n = matchNorm(text || '').length, min = n / readRate();
+    var t = n ? (min < 1 ? '1분 안쪽' : '약 ' + Math.round(min) + '분') : '--분';
+    $('dur').innerHTML = '📄<span class="dl"> 분량</span> ' + t + '<span class="dc"> · ' + n.toLocaleString('ko-KR') + '자</span>';
+    $('dur').title = '대본 분량 — 글자 ' + n.toLocaleString('ko-KR') + '자(띄어쓰기·부호 빼고)를 1분에 ' + Math.round(readRate()) + '자 속도로 나눈 예상 시간입니다.' + (lsGet('rate') ? ' (선생님이 연습한 속도)' : ' (기본 속도 — 연습하면 선생님 속도로 바뀝니다)');
+  }
+  var durTimer = null;
+  requestAnimationFrame(function(){ durShow(editing || !sentences.length ? $('script-input').value : $('script-input').value); });
+  $('script-input').addEventListener('input', function(){ clearTimeout(durTimer); durTimer = setTimeout(function(){ durShow($('script-input').value); }, 300); });
+
   /* ---------- 📊 연습 보고서: 🎤가 켜져 있는 동안 문장마다 걸린 시간과 놓친 곳을 모음 ---------- */
   var R = { t: {}, miss: {}, man: {}, enter: 0, last: null };
   function repReset(){ R = { t: {}, miss: {}, man: {}, enter: wantListen ? Date.now() : 0, last: null }; }
@@ -1564,6 +1582,16 @@
     if (tr.length) repRows(tr, box);
     else box.insertAdjacentHTML('beforeend', '<div class="rep-empty">없습니다. 마이크가 끝까지 잘 따라왔습니다.</div>');
   }
+  // 연습한 속도를 기억해서 분량 계산에 씀 (1분 넘게, 300자 넘게 읽었을 때만)
+  function repLearnRate(){
+    var total = 0, chars = 0;
+    for (var k in R.t){ if (R.t[k] >= 500 && norms[k]){ total += R.t[k]; chars += norms[k].length; } }
+    if (total < 60000 || chars < 300) return;
+    var r = chars / total * 60000;
+    if (r < 120 || r > 600) return;
+    lsSet('rate', String(Math.round(r)));
+    durShow($('script-input').value);
+  }
   var repOpen = false;
   function repOpenBox(){ repOpen = true; if (typeof libClose === 'function' && libOpen) libClose(); $('repbox').style.top = ($('bar').getBoundingClientRect().bottom - $('reader').getBoundingClientRect().top + 4) + 'px'; repRender(); $('repbox').classList.add('show'); $('btn-rep').classList.add('on'); }
   function repClose(){ repOpen = false; $('repbox').classList.remove('show'); $('btn-rep').classList.remove('on'); }
@@ -1595,6 +1623,7 @@
   }
   function timerStop(){
     repPause();
+    repLearnRate();
     if (tmStart){ tmAcc += Date.now() - tmStart; tmStart = 0; }
     clearInterval(tmTick); tmTick = null;
     $('timer').classList.remove('run');
