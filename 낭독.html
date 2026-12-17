@@ -68,6 +68,17 @@
   #reader.fsx #text, #reader.fsx #script-input{flex:1;height:auto}
   #reader.fsx #bar{border-radius:0}
   #reader.fsx #status{border-radius:0}
+  /* 🔍 단어 찾기 */
+  .b-find{background:#5a6b7d}
+  .b-find.on{background:#d93025}
+  #findbox{display:none;position:absolute;right:14px;top:52px;max-width:calc(100% - 28px);z-index:6;align-items:center;gap:4px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 6px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:16pt}
+  #findbox.show{display:flex}
+  #find-q{font:inherit;width:9em;min-width:3em;flex:1 1 auto;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;color:var(--fg);background:var(--bg)}
+  #findbox button{font-size:16pt;padding:0 8px;background:#6e6e73}
+  #findbox #find-x{background:#d93025}
+  #find-n{color:var(--mut);white-space:nowrap;padding:0 4px}
+  mark.f{background:#ffb347;color:inherit;border-radius:3px;padding:0}
+  mark.f.now{background:#ff7a00;color:#fff}
 </style>
 </head>
 <body>
@@ -84,6 +95,7 @@
     <span id="size-label">24pt</span>
     <label title="겹침: 가운데가 기본(0). 왼쪽으로 옮기면 느리고 엄격하게, 오른쪽으로 옮기면 빠르고 쉽게 문장을 따라갑니다"><span>겹침</span> <input type="range" id="th" min="-10" max="10" step="1" value="0" autocomplete="off"><span id="th-label">0</span></label>
     <label class="l-adv" title="넘김: 가운데(0)는 문장을 다 읽은 직후. 오른쪽은 문장이 끝나기 전에 미리(한 칸 0.25초), 왼쪽은 끝난 뒤 늦게(한 칸 0.15초) 다음 문장으로 넘어갑니다"><span>넘김</span> <input type="range" id="adv" min="-10" max="10" step="1" value="0" autocomplete="off"><span id="adv-label">0</span></label>
+    <button id="btn-find" class="b-find" title="단어 찾기 (찾은 문장이 지금 읽는 문장이 됩니다)">🔍</button>
     <span class="sp"></span>
     <span id="counter">0 / 0</span>
   </div>
@@ -91,6 +103,7 @@
   <div id="text" style="display:none"></div>
   <button id="btn-undo" title="방금 먼 문장으로 옮겨진 것을 원래 문장으로 되돌립니다">↩ 되돌리기</button>
   <button id="btn-top" title="대본 맨 위로 이동합니다">⬆ 위로</button>
+  <div id="findbox"><input id="find-q" type="text" placeholder="찾을 단어" autocomplete="off"><span id="find-n">0 / 0</span><button id="find-up" title="앞의 것">▲</button><button id="find-dn" title="다음 것 (엔터)">▼</button><button id="find-x" title="닫기 (ESC)">✖</button></div>
   <div id="status"></div>
 </div>
 
@@ -488,6 +501,7 @@
     box.scrollTop = 0;
     if (els.length) els[0].classList.add('cur');
     updateCounter();
+    if (findOpen) findRun(false);
     lsSet('script', text); lsSet('cur', '0');
     setStatus(sentences.length ? ('대본 ' + sentences.length + '문장을 불러왔습니다.') : '불러올 문장이 없습니다.');
     return sentences.length > 0;
@@ -500,6 +514,7 @@
     $('btn-edit').textContent = edit ? '✔ 완료' : '✏️ 편집';
     if (edit) $('script-input').focus();
     else scrollToCur();
+    if (findOpen) findRun(false);
     updateTopBtn();
   }
 
@@ -1010,12 +1025,97 @@
   function isFsx(){ return $('reader').classList.contains('fsx'); }
   function setFsx(on){
     $('reader').classList.toggle('fsx', on);
+    if (findOpen) setTimeout(findPlace, 0);
     $('btn-full').textContent = on ? '✖ 닫기' : '⛶ 전체화면';
     $('btn-full').classList.toggle('on', on);
     setTimeout(scrollToCur, 100);
   }
   $('btn-full').addEventListener('click', function(){ setFsx(!isFsx()); });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && isFsx()) setFsx(false); });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (findOpen){ findClose(); return; }   // 찾기 창이 열려 있으면 그것부터 닫음
+    if (isFsx()) setFsx(false);
+  });
+
+  /* ---------- 🔍 단어 찾기: 찾은 문장이 지금 읽는 문장(노란 줄)이 됨 ---------- */
+  var findOpen = false, findHits = [], findPos = -1;
+  function escHtml(t){ return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function findPlace(){ $('findbox').style.top = ($('bar').offsetHeight + 8) + 'px'; }
+  function findClear(){ els.forEach(function(d, i){ if (d.querySelector('mark')) d.textContent = sentences[i]; }); }
+  // 찾은 곳 목록을 새로 만들고 색칠함. jump가 true면 첫(또는 지금 문장 뒤의) 것으로 옮김
+  function findRun(jump){
+    var q = $('find-q').value, ql = q.toLowerCase();
+    findHits = []; findPos = -1;
+    if (editing){
+      if (q){ var t = $('script-input').value.toLowerCase(), p = t.indexOf(ql); while (p >= 0){ findHits.push({ at: p }); p = t.indexOf(ql, p + ql.length); } }
+    } else {
+      els.forEach(function(d, i){
+        var s = sentences[i], sl = s.toLowerCase(), p = q ? sl.indexOf(ql) : -1;
+        if (p < 0){ if (d.querySelector('mark')) d.textContent = s; return; }
+        var h = '', last = 0;
+        while (p >= 0){
+          h += escHtml(s.slice(last, p)) + '<mark class="f">' + escHtml(s.slice(p, p + q.length)) + '</mark>';
+          findHits.push({ i: i, m: null });
+          last = p + q.length; p = sl.indexOf(ql, last);
+        }
+        d.innerHTML = h + escHtml(s.slice(last));
+        var ms = d.querySelectorAll('mark'), base = findHits.length - ms.length;
+        for (var k = 0; k < ms.length; k++) findHits[base + k].m = ms[k];
+      });
+    }
+    if (!findHits.length){ $('find-n').textContent = '0 / 0'; return; }
+    if (jump){
+      var start = 0;
+      if (!editing){ for (var k2 = 0; k2 < findHits.length; k2++) if (findHits[k2].i >= cur){ start = k2; break; } }
+      findGo(start);
+    } else {
+      $('find-n').textContent = '- / ' + findHits.length;
+    }
+  }
+  function findGo(k){
+    if (!findHits.length) return;
+    findPos = (k + findHits.length) % findHits.length;
+    $('find-n').textContent = (findPos + 1) + ' / ' + findHits.length;
+    var h = findHits[findPos];
+    if (editing){
+      var ta = $('script-input'), len = $('find-q').value.length;
+      ta.blur(); ta.setSelectionRange(h.at, h.at + len); ta.focus();   // 입력 칸은 색칠이 안 되어 찾은 글자를 선택해 그 자리로 옮김
+      return;
+    }
+    findHits.forEach(function(x){ if (x.m) x.m.classList.remove('now'); });
+    h.m.classList.add('now');
+    if (h.i !== cur){
+      setCur(h.i);
+      baseLen = lastNormLen;          // 옮기기 전에 하신 말은 비교에서 제외
+      missCount = 0; recIdx = -1; recCount = 0; farIdx = -1; farCount = 0;
+      hideUndo();
+      logNote('찾기로 ' + (cur + 1) + '번째 문장 선택');
+    }
+    var box = $('text'), r = h.m.getBoundingClientRect(), b = box.getBoundingClientRect();
+    lastUserScroll = Date.now();      // 아래 자동 스크롤이 찾은 자리를 덮지 않게 잠깐 멈춤
+    box.scrollTo({ top: Math.max(0, box.scrollTop + (r.top - b.top) - box.clientHeight * 0.35), behavior: 'smooth' });
+    setStatus('🔍 「' + $('find-q').value + '」 ' + (findPos + 1) + ' / ' + findHits.length + ' — ' + (cur + 1) + '번째 문장');
+  }
+  function findOpenBox(){
+    findOpen = true; findPlace();
+    $('findbox').classList.add('show'); $('btn-find').classList.add('on');
+    $('find-q').focus(); $('find-q').select();
+    if ($('find-q').value) findRun(false);
+  }
+  function findClose(){
+    findOpen = false;
+    $('findbox').classList.remove('show'); $('btn-find').classList.remove('on');
+    findClear(); findHits = []; findPos = -1;
+  }
+  $('btn-find').addEventListener('click', function(){ findOpen ? findClose() : findOpenBox(); });
+  $('find-x').addEventListener('click', findClose);
+  $('find-dn').addEventListener('click', function(){ findPos < 0 ? findRun(true) : findGo(findPos + 1); });
+  $('find-up').addEventListener('click', function(){ findPos < 0 ? findRun(true) : findGo(findPos - 1); });
+  $('find-q').addEventListener('input', function(){ findRun(false); });
+  $('find-q').addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); if (findPos < 0) findRun(true); else findGo(findPos + (e.shiftKey ? -1 : 1)); }
+  });
+  window.addEventListener('resize', function(){ if (findOpen) findPlace(); });
 
   function applySize(){
     $('text').style.fontSize = readerPt + 'pt';
