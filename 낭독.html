@@ -142,6 +142,25 @@
     #timer{background:#4d1a2c;color:#ffd1e0}
     .lib-row.now{background:#4d3d0f}
   }
+  /* 📊 연습 보고서 */
+  #bar .b-rep{background:#e4f4ea;color:#1d6b45;padding:1px 7px}
+  #bar .b-rep.on{background:#d93025;color:#fff}
+  #repbox{display:none;position:absolute;right:8px;top:58px;z-index:20;width:min(640px, calc(100% - 16px));max-height:72%;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:10px 12px}
+  #repbox.show{display:block}
+  #repbox h3{margin:2px 2px 8px;font-size:15pt;color:#1d6b45}
+  #repbox h4{margin:12px 2px 4px;font-size:13pt;color:var(--mut)}
+  .rep-sum{display:flex;flex-wrap:wrap;gap:6px}
+  .rep-chip{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 10px;font-size:13pt}
+  .rep-chip b{font-size:14pt}
+  .rep-row{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13pt}
+  .rep-row:hover{background:var(--card)}
+  .rep-no{color:var(--mut);min-width:3.2em;text-align:right;font-weight:700}
+  .rep-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rep-why{white-space:nowrap;font-weight:700;color:#b3261e}
+  .rep-why.slow{color:#a65300}
+  .rep-empty{padding:8px;color:var(--mut);font-size:13pt}
+  @media (max-width:700px){ .rep-row{flex-wrap:wrap} .rep-txt{flex:1 1 70%} .rep-why{margin-left:3.6em} }
+  @media (prefers-color-scheme: dark){ #bar .b-rep{background:#1e4a33;color:#cdf2dd} }
   #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;min-width:0;flex:1 1 auto}
   #bar .grp.g-find{min-width:0;flex:0 1 auto}
 
@@ -178,6 +197,7 @@
     <span id="counter">0 / 0</span>
     <div class="grp g-find">
       <div id="findbox"><input id="find-q" type="text" placeholder="찾을 단어" autocomplete="off"><span id="find-n">0 / 0</span><button id="find-up" title="앞의 것">▲</button><button id="find-dn" title="다음 것 (엔터)">▼</button><button id="find-x" title="닫기 (ESC)">✖</button></div>
+      <button id="btn-rep" class="b-rep" title="연습 보고서 — 이번 연습에서 문장마다 걸린 시간과 마이크가 놓친 곳">📊</button>
       <button id="btn-find" class="b-find" title="단어 찾기 (찾은 문장이 지금 읽는 문장이 됩니다)">🔍</button>
       <button id="btn-full" class="b-full" title="전체화면">⛶</button>
     </div>
@@ -187,6 +207,7 @@
   <button id="btn-undo" title="방금 먼 문장으로 옮겨진 것을 원래 문장으로 되돌립니다">↩ 되돌리기</button>
   <button id="btn-top" title="대본 맨 위로 이동합니다">⬆ 위로</button>
   <div id="libbox"></div>
+  <div id="repbox"></div>
   <div id="status"></div>
   <span id="timer" title="강의 시간 — 🎤가 켜져 있는 동안만 흐릅니다. 남은 시간은 지금 읽는 속도로 계산합니다. 누르면 0으로 되돌립니다">⏱ 00:00 · 남은 --:--</span>
 
@@ -608,6 +629,7 @@
   function updateCounter(){ $('counter').textContent = (sentences.length ? cur + 1 : 0) + ' / ' + sentences.length; }
 
   function setCur(i){
+    if (i !== cur && typeof repMove === 'function') repMove(cur, i);
     if (els[cur]) els[cur].classList.remove('cur');
     cur = i;
     holdIdx = -1; holdUntil = 0; holdFin = 0;
@@ -745,7 +767,7 @@
     missCount = 0; recIdx = -1; recCount = 0; farIdx = -1; farCount = 0;
     lastUserScroll = 0;
     scrollToCur();
-    logNote('되돌리기 → ' + (cur + 1) + '번째 문장');
+    repTag('되돌리기'); logNote('되돌리기 → ' + (cur + 1) + '번째 문장');
     setStatus('↩ ' + (cur + 1) + '번째 문장으로 되돌렸습니다.');
   });
 
@@ -884,6 +906,7 @@
       missCount++;
       var jump = (missCount >= 4 && n.length >= 14 && !locked) ? findGlobal(tail, W) : -1;
       if (jump < 0){
+        repMiss(cur);
         decision = '맞는 문장 없음(연속 ' + missCount + (locked ? ', 올인 중' : '') + ')';
         setStatus('🎤 듣는 중: ' + shown + '  (대본과 맞지 않아 무시)');
         return;
@@ -1139,6 +1162,7 @@
   $('btn-full').addEventListener('click', function(){ setFsx(!isFsx()); });
   document.addEventListener('keydown', function(e){
     if (e.key !== 'Escape') return;
+    if (repOpen){ repClose(); return; }
     if (libOpen){ libClose(); return; }
     if (findOpen){ findClose(); return; }   // 찾기 창이 열려 있으면 그것부터 닫음
     if (isFsx()) setFsx(false);
@@ -1196,7 +1220,7 @@
       baseLen = lastNormLen;          // 옮기기 전에 하신 말은 비교에서 제외
       missCount = 0; recIdx = -1; recCount = 0; farIdx = -1; farCount = 0;
       hideUndo();
-      logNote('찾기로 ' + (cur + 1) + '번째 문장 선택');
+      repTag('찾기'); logNote('찾기로 ' + (cur + 1) + '번째 문장 선택');
     }
     var box = $('text'), r = h.m.getBoundingClientRect(), b = box.getBoundingClientRect();
     lastUserScroll = Date.now();      // 아래 자동 스크롤이 찾은 자리를 덮지 않게 잠깐 멈춤
@@ -1287,7 +1311,7 @@
     hideUndo();
     lastUserScroll = 0;
     scrollToCur();
-    logNote('클릭으로 ' + (cur + 1) + '번째 문장 선택');
+    repTag('클릭'); logNote('클릭으로 ' + (cur + 1) + '번째 문장 선택');
     setStatus('시작 위치: ' + (cur + 1) + '번째 문장');
   });
 
@@ -1321,7 +1345,7 @@
       hideUndo();
       lastUserScroll = 0;
       scrollToCur();
-      logNote('리모컨으로 ' + (cur + 1) + '번째 문장 선택');
+      repTag('리모컨'); logNote('리모컨으로 ' + (cur + 1) + '번째 문장 선택');
       setStatus('리모컨 이동: ' + (cur + 1) + '번째 문장');
       return;
     }
@@ -1347,7 +1371,7 @@
       hideUndo();
       lastUserScroll = 0;
       scrollToCur();
-      logNote('키보드로 ' + (cur + 1) + '번째 문장 선택');
+      repTag('키보드'); logNote('키보드로 ' + (cur + 1) + '번째 문장 선택');
       setStatus('수동 이동: ' + (cur + 1) + '번째 문장');
     }
   });
@@ -1470,6 +1494,84 @@
     if (libOpen && !$('libbox').contains(e.target) && !$('btn-lib').contains(e.target)) libClose();
   });
 
+  /* ---------- 📊 연습 보고서: 🎤가 켜져 있는 동안 문장마다 걸린 시간과 놓친 곳을 모음 ---------- */
+  var R = { t: {}, miss: {}, man: {}, enter: 0, last: null };
+  function repReset(){ R = { t: {}, miss: {}, man: {}, enter: wantListen ? Date.now() : 0, last: null }; }
+  function repPause(){ if (R.enter){ R.t[cur] = (R.t[cur] || 0) + (Date.now() - R.enter); R.enter = 0; } }
+  function repResume(){ if (!R.enter) R.enter = Date.now(); }
+  function repMove(from, to){
+    if (R.enter){ R.t[from] = (R.t[from] || 0) + (Date.now() - R.enter); R.enter = Date.now(); }
+    R.last = wantListen ? { from: from, to: to } : null;
+  }
+  function repTag(src){                       // 방금 옮긴 것이 손으로 옮긴 것이면 표시 (앞으로 넘긴 경우만 '놓친 곳')
+    var m = R.last; R.last = null;
+    if (!m || !wantListen || m.to <= m.from || src === '찾기') return;
+    for (var i = m.from; i < m.to; i++) R.man[i] = src;
+  }
+  function repMiss(i){ if (wantListen) R.miss[i] = (R.miss[i] || 0) + 1; }
+  function repRows(list, box){
+    list.forEach(function(r){
+      var row = document.createElement('div');
+      row.className = 'rep-row';
+      row.innerHTML = '<span class="rep-no"></span><span class="rep-txt"></span><span class="rep-why"></span>';
+      row.querySelector('.rep-no').textContent = (r.i + 1) + '번';
+      row.querySelector('.rep-txt').textContent = sentences[r.i] || '';
+      row.querySelector('.rep-why').textContent = r.why;
+      if (r.slow) row.querySelector('.rep-why').classList.add('slow');
+      row.title = '누르면 이 문장으로 갑니다';
+      row.addEventListener('click', function(){
+        repClose();
+        setCur(r.i);
+        baseLen = lastNormLen;
+        missCount = 0; recIdx = -1; recCount = 0; farIdx = -1; farCount = 0;
+        hideUndo(); lastUserScroll = 0; scrollToCur();
+        setStatus('📊 보고서에서 ' + (cur + 1) + '번째 문장으로 왔습니다.');
+      });
+      box.appendChild(row);
+    });
+  }
+  function repRender(){
+    var box = $('repbox'), t = {}, k;
+    for (k in R.t) t[k] = R.t[k];
+    if (R.enter) t[cur] = (t[cur] || 0) + (Date.now() - R.enter);
+    var idx = Object.keys(t).map(Number).filter(function(i){ return t[i] >= 500 && norms[i]; });
+    var total = 0, chars = 0;
+    idx.forEach(function(i){ total += t[i]; chars += norms[i].length; });
+    box.innerHTML = '<h3>📊 연습 보고서</h3>';
+    if (!idx.length){ box.insertAdjacentHTML('beforeend', '<div class="rep-empty">🎤 시작을 누르고 대본을 읽으면, 문장마다 걸린 시간과 마이크가 놓친 곳이 여기에 모입니다.</div>'); return; }
+    var rate = chars / total;                 // 1밀리초에 읽는 글자 수
+    var manual = Object.keys(R.man).map(Number), missed = Object.keys(R.miss).map(Number).filter(function(i){ return R.miss[i] >= 3; });
+    var trouble = {}; manual.forEach(function(i){ trouble[i] = 1; }); missed.forEach(function(i){ trouble[i] = 1; });
+    var sum = document.createElement('div'); sum.className = 'rep-sum';
+    [['연습 시간', fmtMS(tmElapsed())], ['읽은 문장', idx.length + '개'], ['읽는 속도', '1분에 ' + Math.round(rate * 60000) + '자'], ['마이크가 놓친 곳', Object.keys(trouble).length + '곳']].forEach(function(c){
+      var d = document.createElement('span'); d.className = 'rep-chip'; d.innerHTML = c[0] + ' <b></b>'; d.querySelector('b').textContent = c[1]; sum.appendChild(d);
+    });
+    box.appendChild(sum);
+    // 평소 속도보다 오래 걸린 문장 (짧은 문장은 원래 빨리 끝나므로 글자 수에 견주어 봄)
+    var slow = idx.map(function(i){ var exp = norms[i].length / rate; return { i: i, r: t[i] / exp, s: t[i], e: exp }; })
+                  .filter(function(x){ return x.r >= 1.5 && x.s >= 3000; })
+                  .sort(function(a, b){ return b.r - a.r; }).slice(0, 8);
+    box.insertAdjacentHTML('beforeend', '<h4>⏳ 평소보다 오래 걸린 문장</h4>');
+    if (slow.length) repRows(slow.map(function(x){ return { i: x.i, why: Math.round(x.s / 1000) + '초 (보통 ' + Math.max(1, Math.round(x.e / 1000)) + '초)', slow: true }; }), box);
+    else box.insertAdjacentHTML('beforeend', '<div class="rep-empty">없습니다. 고르게 잘 읽으셨습니다.</div>');
+    box.insertAdjacentHTML('beforeend', '<h4>🎤 마이크가 놓친 문장</h4>');
+    var tr = Object.keys(trouble).map(Number).sort(function(a, b){ return a - b; }).map(function(i){
+      var why = [];
+      if (R.man[i]) why.push({ '리모컨': '리모컨으로 넘김', '키보드': '키보드로 넘김', '클릭': '눌러서 넘김', '되돌리기': '되돌림' }[R.man[i]] || '손으로 넘김');
+      if (R.miss[i] >= 3) why.push('못 알아들음 ' + R.miss[i] + '번');
+      return { i: i, why: why.join(' · ') };
+    });
+    if (tr.length) repRows(tr, box);
+    else box.insertAdjacentHTML('beforeend', '<div class="rep-empty">없습니다. 마이크가 끝까지 잘 따라왔습니다.</div>');
+  }
+  var repOpen = false;
+  function repOpenBox(){ repOpen = true; if (typeof libClose === 'function' && libOpen) libClose(); $('repbox').style.top = ($('bar').getBoundingClientRect().bottom - $('reader').getBoundingClientRect().top + 4) + 'px'; repRender(); $('repbox').classList.add('show'); $('btn-rep').classList.add('on'); }
+  function repClose(){ repOpen = false; $('repbox').classList.remove('show'); $('btn-rep').classList.remove('on'); }
+  $('btn-rep').addEventListener('click', function(){ repOpen ? repClose() : repOpenBox(); });
+  document.addEventListener('mousedown', function(e){
+    if (repOpen && !$('repbox').contains(e.target) && !$('btn-rep').contains(e.target)) repClose();
+  });
+
   /* ---------- ⏱ 강의 시간: 🎤가 켜져 있는 동안 흐르고, 남은 시간은 읽는 속도로 계산 ---------- */
   var tmAcc = 0, tmStart = 0, tmIdx0 = -1, tmTick = null;
   function fmtMS(ms){ var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; s %= 60; return (h ? h + ':' + pad2(m) : pad2(m)) + ':' + pad2(s); }
@@ -1484,6 +1586,7 @@
     $('timer').textContent = '⏱ ' + fmtMS(el) + ' · 남은 ' + rem;
   }
   function timerStart(){
+    repResume();
     if (tmIdx0 < 0) tmIdx0 = cur;
     tmStart = Date.now();
     $('timer').classList.add('run');
@@ -1491,12 +1594,14 @@
     timerShow();
   }
   function timerStop(){
+    repPause();
     if (tmStart){ tmAcc += Date.now() - tmStart; tmStart = 0; }
     clearInterval(tmTick); tmTick = null;
     $('timer').classList.remove('run');
     timerShow();
   }
   function timerReset(){
+    repReset();
     tmAcc = 0; tmIdx0 = -1;
     if (tmStart){ tmStart = Date.now(); tmIdx0 = cur; }
     timerShow();
