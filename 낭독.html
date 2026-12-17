@@ -1500,7 +1500,7 @@
   });
 
   /* ---------- 📄 대본 분량: 글자 수로 몇 분짜리인지 계산 ---------- */
-  var DEF_RATE = 280;                          // 처음 쓰는 기본 속도: 1분에 280자(띄어쓰기·부호 빼고)
+  var DEF_RATE = 250;                          // 기본 속도: 1분에 250자(띄어쓰기·부호 빼고)
   function readRate(){ var r = parseFloat(lsGet('rate')); return (r >= 120 && r <= 600) ? r : DEF_RATE; }
   function durShow(text){
     var n = matchNorm(text || '').length, min = n / readRate();
