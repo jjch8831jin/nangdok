@@ -73,7 +73,7 @@
   .b-find.on{background:#d93025}
   /* ===== 윗줄 메뉴: 묶음 + 은은한 색 ===== */
   #bar{gap:4px;padding:6px 6px;flex-wrap:nowrap}
-  @media (max-width:900px){ #bar{flex-wrap:wrap} }
+  @media (max-width:700px){ #bar{flex-wrap:wrap} }
   #bar, #bar button, #size-label, #counter{font-size:15pt}
   #bar label{font-size:16pt}
   #bar .grp{display:flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:3px}
@@ -118,7 +118,6 @@
   #bar > *{flex-shrink:0;white-space:nowrap}
   #bar > .grp.g-find{flex-shrink:1}
   #bar.finding > .grp.g-find{flex-shrink:1}
-  @media (max-width:1100px){ #bar, #bar button, #bar .st-name, #size-label, #counter{font-size:14pt} }
   #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;min-width:0;flex:1 1 auto}
   #bar .grp.g-find{min-width:0;flex:0 1 auto}
 
@@ -1189,6 +1188,18 @@
     if (e.key === 'Enter'){ e.preventDefault(); if (findPos < 0) findRun(true); else findGo(findPos + (e.shiftKey ? -1 : 1)); }
   });
   window.addEventListener('resize', function(){ if (findOpen) findPlace(); });
+
+  // 윗줄 메뉴를 지금 창 폭에 맞춤: 넘치면 메뉴 전체(글자·버튼·칸)를 같은 비율로 줄여 한 줄에 들어가게 함
+  function fitBar(){
+    var bar = $('bar');
+    bar.style.zoom = '';
+    if (getComputedStyle(bar).flexWrap === 'wrap') return;      // 폰처럼 아주 좁은 화면은 여러 줄
+    var need = bar.scrollWidth, have = bar.clientWidth;
+    if (need > have + 1) bar.style.zoom = String(Math.max(0.6, (have - 2) / need));
+  }
+  window.addEventListener('resize', fitBar);
+  new MutationObserver(function(){ requestAnimationFrame(fitBar); }).observe($('bar'), { attributes: true, attributeFilter: ['class'], subtree: true, childList: true, characterData: true });
+  requestAnimationFrame(fitBar);
 
   function applySize(){
     $('text').style.fontSize = readerPt + 'pt';
