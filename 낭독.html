@@ -46,12 +46,12 @@
   #bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 6px;line-height:1.5;background:var(--card);border:1px solid var(--bd);border-radius:10px 10px 0 0}
   #bar .sp{flex:0 0 0}
   #counter{margin-left:auto}
-  #bar label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:420px}
+  #bar label{display:flex;align-items:center;gap:3px;flex:1 1 auto;min-width:0;max-width:420px}
   #bar label > span:last-child{min-width:1.9em;text-align:right}
   #bar, #bar button, #bar label, #size-label, #counter{font-size:18pt}
   #bar button{padding:0 7px;white-space:nowrap}
   #bar button.b-size{padding:0 6px}
-  #bar input[type=range]{flex:1 1 50px;width:50px;min-width:50px;margin:0}
+  #bar input[type=range]{flex:1 1 50px;width:50px;min-width:30px;margin:0}
   #text{overflow-y:auto;flex:1;min-height:0;padding:.8em max(8%, calc((100% - 36em) / 2));background:var(--read-bg);text-align:justify;border:1px solid var(--bd);border-top:none;font-size:14pt;line-height:2;scroll-behavior:auto}
   .s{padding:.2em 8px;margin:0 0 1em;border-radius:8px;cursor:pointer;white-space:pre-wrap;word-break:keep-all;opacity:.5;transition:opacity .15s}
   .s:hover{opacity:.8}
@@ -72,14 +72,16 @@
   .b-find{background:#5a6b7d}
   .b-find.on{background:#d93025}
   /* ===== 윗줄 메뉴: 묶음 + 은은한 색 ===== */
-  #bar{gap:8px;padding:6px 8px}
+  #bar{gap:6px;padding:6px 8px;flex-wrap:nowrap}
+  @media (max-width:900px){ #bar{flex-wrap:wrap} }
   #bar, #bar button, #bar label, #size-label, #counter{font-size:17pt}
   #bar .grp{display:flex;align-items:center;gap:3px;background:var(--bg);border:1px solid var(--bd);border-radius:11px;padding:3px}
-  #bar button{border-radius:8px;padding:1px 11px;font-weight:700;filter:none}
+  #bar button{border-radius:8px;padding:1px 8px;font-weight:700;filter:none}
   #bar button:hover{filter:brightness(0.94)}
   #bar .b-file{background:#efe5ff;color:#5b2a9e}
   #bar .b-edit{background:#daf3e4;color:#14633b}
-  #bar #btn-mic{background:#2a5bbf;color:#fff;border-radius:11px;padding:3px 18px;box-shadow:0 2px 6px rgba(42,91,191,.4)}
+  #bar .b-clear{background:#ffe3e0;color:#b3261e}
+  #bar #btn-mic{background:#2a5bbf;color:#fff;border-radius:11px;padding:3px 14px;box-shadow:0 2px 6px rgba(42,91,191,.4)}
   #bar #btn-mic.on{background:#d93025;box-shadow:0 2px 6px rgba(217,48,37,.4)}
   #bar .b-size{background:#ffecd2;color:#a65300;padding:1px 9px}
   #bar .seg #size-label{background:transparent;color:#a65300;padding:0 4px;min-width:3.1em;text-align:center}
@@ -101,12 +103,15 @@
     #bar .b-find{background:#34404d;color:#dbe5ef}
     #bar .b-full{background:#174a50;color:#c4f0f3}
   }
-  #findbox{display:none;position:absolute;right:14px;top:52px;max-width:calc(100% - 28px);z-index:6;align-items:center;gap:4px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 6px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:16pt}
+  #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;min-width:0;flex:1 1 auto}
+  #bar .grp.g-find{min-width:0;flex:0 1 auto}
+
   #findbox.show{display:flex}
-  #find-q{font:inherit;width:9em;min-width:3em;flex:1 1 auto;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;color:var(--fg);background:var(--bg)}
-  #findbox button{font-size:16pt;padding:0 8px;background:#6e6e73}
-  #findbox #find-x{background:#d93025}
-  #find-n{color:var(--mut);white-space:nowrap;padding:0 4px}
+  #bar.finding label{display:none}   /* 찾는 동안 겹침·넘김은 잠시 숨겨 한 줄 유지 */
+  #find-q{font:inherit;font-size:15pt;width:9em;min-width:4em;flex:0 1 9em;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;color:var(--fg);background:var(--bg)}
+  #bar #findbox button{padding:1px 7px;background:#e6ebf1;color:#33475b}
+  #bar #findbox #find-x{background:#ffe3e0;color:#b3261e}
+  #find-n{font-size:15pt;color:var(--mut);white-space:nowrap;padding:0 4px}
   mark.f{background:#ffb347;color:inherit;border-radius:3px;padding:0}
   mark.f.now{background:#ff7a00;color:#fff}
 </style>
@@ -119,6 +124,7 @@
       <button id="btn-file" class="b-file" title="txt, 워드(docx), 한글(hwp, hwpx), PDF 파일을 대본 창으로 불러옵니다">📂 불러오기</button>
       <input type="file" id="file-input" accept=".txt,.md,.docx,.pdf,.hwp,.hwpx,text/plain" hidden>
       <button id="btn-edit" class="b-edit" title="대본을 붙여넣거나 고칠 때 누르세요">✔ 완료</button>
+      <button id="btn-clear" class="b-clear" title="대본 내용을 모두 지웁니다 (Ctrl+Z로 되살릴 수 있음)">🗑 지우기</button>
     </div>
     <button id="btn-mic" class="b-mic" title="마이크로 읽는 소리를 듣고 따라갑니다">🎤 시작</button>
     <div class="grp seg">
@@ -130,7 +136,8 @@
     <label class="l-adv" title="넘김: 가운데(0)는 문장을 다 읽은 직후. 오른쪽은 문장이 끝나기 전에 미리(한 칸 0.25초), 왼쪽은 끝난 뒤 늦게(한 칸 0.15초) 다음 문장으로 넘어갑니다"><span>넘김</span> <input type="range" id="adv" min="-10" max="10" step="1" value="0" autocomplete="off"><span id="adv-label">0</span></label>
     <span class="sp"></span>
     <span id="counter">0 / 0</span>
-    <div class="grp">
+    <div class="grp g-find">
+      <div id="findbox"><input id="find-q" type="text" placeholder="찾을 단어" autocomplete="off"><span id="find-n">0 / 0</span><button id="find-up" title="앞의 것">▲</button><button id="find-dn" title="다음 것 (엔터)">▼</button><button id="find-x" title="닫기 (ESC)">✖</button></div>
       <button id="btn-find" class="b-find" title="단어 찾기 (찾은 문장이 지금 읽는 문장이 됩니다)">🔍</button>
       <button id="btn-full" class="b-full" title="전체화면">⛶</button>
     </div>
@@ -139,7 +146,6 @@
   <div id="text" style="display:none"></div>
   <button id="btn-undo" title="방금 먼 문장으로 옮겨진 것을 원래 문장으로 되돌립니다">↩ 되돌리기</button>
   <button id="btn-top" title="대본 맨 위로 이동합니다">⬆ 위로</button>
-  <div id="findbox"><input id="find-q" type="text" placeholder="찾을 단어" autocomplete="off"><span id="find-n">0 / 0</span><button id="find-up" title="앞의 것">▲</button><button id="find-dn" title="다음 것 (엔터)">▼</button><button id="find-x" title="닫기 (ESC)">✖</button></div>
   <div id="status"></div>
 </div>
 
@@ -1032,6 +1038,20 @@
     }
   });
 
+  // 🗑 지우기: 대본 칸을 비우고 바로 붙여넣을 수 있게 함 (Ctrl+Z로 되살릴 수 있게 브라우저 기본 지우기를 씀)
+  $('btn-clear').addEventListener('click', function(){
+    if (wantListen) stopMic();
+    if (!editing){ editStartText = $('script-input').value; setMode(true); }
+    var ta = $('script-input');
+    ta.focus(); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('delete'); } catch (err) {}
+    if (!ok || ta.value){ ta.value = ''; lsSet('script', ''); }
+    ta.scrollTop = 0;
+    logNote('대본 지움');
+    setStatus('🗑 대본을 지웠습니다. Ctrl+V로 새 대본을 붙여넣고 ✔ 완료를 누르세요. (잘못 지웠으면 Ctrl+Z)');
+  });
+
   // 📂 불러오기: 파일을 골라 대본 창으로 불러옴 (txt, docx, hwp, hwpx, pdf)
   $('btn-file').addEventListener('click', function(){ $('file-input').click(); });
   $('file-input').addEventListener('change', function(e){
@@ -1077,7 +1097,7 @@
   /* ---------- 🔍 단어 찾기: 찾은 문장이 지금 읽는 문장(노란 줄)이 됨 ---------- */
   var findOpen = false, findHits = [], findPos = -1;
   function escHtml(t){ return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  function findPlace(){ $('findbox').style.top = ($('bar').offsetHeight + 8) + 'px'; }
+  function findPlace(){}
   function findClear(){ els.forEach(function(d, i){ if (d.querySelector('mark')) d.textContent = sentences[i]; }); }
   // 찾은 곳 목록을 새로 만들고 색칠함. jump가 true면 첫(또는 지금 문장 뒤의) 것으로 옮김
   function findRun(jump){
@@ -1135,13 +1155,13 @@
   }
   function findOpenBox(){
     findOpen = true; findPlace();
-    $('findbox').classList.add('show'); $('btn-find').classList.add('on');
+    $('findbox').classList.add('show'); $('btn-find').classList.add('on'); $('bar').classList.add('finding');
     $('find-q').focus(); $('find-q').select();
     if ($('find-q').value) findRun(false);
   }
   function findClose(){
     findOpen = false;
-    $('findbox').classList.remove('show'); $('btn-find').classList.remove('on');
+    $('findbox').classList.remove('show'); $('btn-find').classList.remove('on'); $('bar').classList.remove('finding');
     findClear(); findHits = []; findPos = -1;
   }
   $('btn-find').addEventListener('click', function(){ findOpen ? findClose() : findOpenBox(); });
