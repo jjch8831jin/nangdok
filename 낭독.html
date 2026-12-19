@@ -116,8 +116,8 @@
   }
   #bar.finding .st-th, #bar.finding .st-adv{display:none}
   #bar > *{flex-shrink:0;white-space:nowrap}
-  #bar > .grp.g-find{flex-shrink:1}
-  #bar.finding > .grp.g-find{flex-shrink:1}
+  #bar > .grp.g-find{flex-shrink:0}
+  #bar.finding > .grp.g-find{flex-shrink:0}
   /* 📚 보관함 · ⏱ 강의 시간 */
   #bar .b-lib{background:#fff3c4;color:#7a5a00}
   #bar .b-lib.on{background:#d93025;color:#fff}
@@ -164,12 +164,12 @@
   .rep-empty{padding:8px;color:var(--mut);font-size:13pt}
   @media (max-width:700px){ .rep-row{flex-wrap:wrap} .rep-txt{flex:1 1 70%} .rep-why{margin-left:3.6em} }
   @media (prefers-color-scheme: dark){ #bar .b-rep{background:#1e4a33;color:#cdf2dd} }
-  #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;min-width:0;flex:1 1 auto}
-  #bar .grp.g-find{min-width:0;flex:0 1 auto}
+  #findbox{display:none;align-items:center;gap:3px;padding:0 2px 0 4px;flex:0 0 auto}
+  #bar .grp.g-find{flex:0 0 auto}
 
   #findbox.show{display:flex}
   #bar.finding label{display:none}   /* 찾는 동안 겹침·넘김은 잠시 숨겨 한 줄 유지 */
-  #find-q{font:inherit;font-size:15pt;width:9em;min-width:4em;flex:0 1 9em;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;color:var(--fg);background:var(--bg)}
+  #find-q{font:inherit;font-size:15pt;width:8em;flex:0 0 auto;padding:1px 6px;border:1px solid var(--bd);border-radius:6px;color:var(--fg);background:var(--bg)}
   #bar #findbox button{padding:1px 7px;background:#e6ebf1;color:#33475b}
   #bar #findbox #find-x{background:#ffe3e0;color:#b3261e}
   #find-n{font-size:15pt;color:var(--mut);white-space:nowrap;padding:0 4px}
@@ -1247,7 +1247,8 @@
   $('find-x').addEventListener('click', findClose);
   $('find-dn').addEventListener('click', function(){ findPos < 0 ? findRun(true) : findGo(findPos + 1); });
   $('find-up').addEventListener('click', function(){ findPos < 0 ? findRun(true) : findGo(findPos - 1); });
-  $('find-q').addEventListener('input', function(){ findRun(false); });
+  var findTyping = null;
+  $('find-q').addEventListener('input', function(){ findRun(false); clearTimeout(findTyping); findTyping = setTimeout(function(){ if ($('find-q').value) findRun(true); }, 600); });   // 치고 잠깐 멈추면 첫 번째 것으로 바로 감
   $('find-q').addEventListener('keydown', function(e){
     if (e.key === 'Enter'){ e.preventDefault(); if (findPos < 0) findRun(true); else findGo(findPos + (e.shiftKey ? -1 : 1)); }
   });
